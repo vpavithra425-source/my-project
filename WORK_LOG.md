@@ -256,4 +256,35 @@ Learned how peer validation, message-size limits, timeout-based cleanup, and pee
 **Next Day's Plan:**
 Continue reviewing the MeshWeaver architecture and plan Gossip integration based on the project requirements.
 
+**Git Commit ID:** 41a81f4
+
+
+---
+
+## Day 8 – Automated Gossip Protocol Testing
+
+**Work Completed:**
+
+1. Created `test_gossip.py` for automated testing of Gossip Protocol functionality.
+2. Tested valid peer information and invalid peer data.
+3. Tested rejection of invalid port numbers and CPU values outside the allowed range.
+4. Tested RAM validation, including available RAM exceeding total RAM.
+5. Tested rejection of Boolean CPU values and invalid peer types.
+6. Tested stale peer cleanup using mocked time and CPU monitoring.
+
+**Testing Results:**
+
+- All 7 automated unit tests passed.
+- Python compilation completed successfully.
+- Git diff whitespace check completed successfully.
+
+**Learning Outcome:**
+
+Learned how to write automated unit tests using Python's unittest framework and mock external dependencies to test peer validation and inactive peer cleanup.
+
+**Next Day's Plan:**
+
+Continue reviewing MeshWeaver functionality and perform additional integration testing based on the assigned project requirements.
+
 **Git Commit ID:** Pending
+
