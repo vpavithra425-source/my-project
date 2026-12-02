@@ -328,5 +328,39 @@ Improved understanding of asynchronous UDP communication, task serialization usi
 
 Review potential improvements in task communication and investigate further integration and reliability testing based on the assigned project requirements.
 
-**Git Commit ID:** Pending
+**Git Commit ID:** b8e444b
 
+
+---
+
+## Day 10 - Fault Tolerance Architecture and Heartbeat Design
+
+**Status:** Completed
+
+**Objective:**
+Review the assigned Member 2 Fault Tolerance requirements and prepare an initial design for heartbeat monitoring, peer failure detection, and task rerouting.
+
+**Work Performed:**
+- Reviewed the Week 3 and Week 4 team task allocation document.
+- Analysed the existing MeshWeaver UDP client-server and Gossip architecture.
+- Identified the difference between Gossip peer updates and successful heartbeat responses.
+- Created `project/MeshWeaver/FAULT_TOLERANCE_DESIGN.md`.
+- Documented proposed HEARTBEAT and HEARTBEAT_ACK message formats.
+- Defined the proposed ALIVE, SUSPECT, and OFFLINE peer states.
+- Documented failure detection, router notification, failed-task handling, and peer recovery workflows.
+- Identified integration dependencies and pending decisions requiring coordination with Member 1 and the team leader.
+
+**Testing and Verification:**
+- Verified that the design document was created successfully.
+- Reviewed the complete document content.
+- No heartbeat implementation or runtime fault tolerance tests were performed on this day.
+
+**Learning Outcome:**
+
+Improved understanding of heartbeat-based failure detection, peer health states, UDP request-response communication, and the relationship between fault tolerance and task routing. Identified the need for agreed router interfaces and retry policies before implementation.
+
+**Next Day's Plan:**
+
+Confirm heartbeat timing, timeout policy, message format, router notification interface, and task retry policy with the team. Begin heartbeat implementation after resolving the required integration details.
+
+**Git Commit ID:** Pending
