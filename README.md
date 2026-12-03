@@ -262,3 +262,10 @@ During Week 2, peer discovery, CPU/RAM monitoring, and Gossip information are in
 MeshWeaver aims to provide a lightweight, decentralized, and zero-dependency peer-to-peer asynchronous task broker using Python.
 
 By combining asynchronous networking, Kademlia DHT, Cloudpickle, resource monitoring, and the Gossip Protocol, the project enables multiple nodes to discover peers, exchange tasks, execute functions remotely, and share resource information without depending on a central message broker.
+## Project Testing Status
+
+- Task queue tested successfully.
+- Peer-to-peer communication tested.
+- DHT peer discovery tested.
+- Gossip communication tested.
+- Failed peer handling tested.
