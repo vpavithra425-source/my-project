@@ -1,4 +1,4 @@
-﻿# MeshWeaver – Distributed Task Execution System
+﻿# MeshWeaver – Zero-Dependency P2P Async Task Broker
 
 ## 1. Project Overview
 
@@ -104,4 +104,3 @@ python -m unittest project.MeshWeaver.test_gossip
 ## 10. Repository
 
 Source code and project documentation are maintained using Git and GitHub.
-
