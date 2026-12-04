@@ -7,6 +7,8 @@ import math
 import time
 from ctypes import wintypes
 
+from heartbeat_manager import HeartbeatManager
+
 
 GOSSIP_INTERVAL = 5
 PEER_TIMEOUT = 15
@@ -211,7 +213,7 @@ def validate_peer(peer):
 
 
 # ==========================================
-# GOSSIP NODE
+# GOSSIP NODE WITH HEARTBEAT INTEGRATION
 # ==========================================
 
 class GossipNode(asyncio.DatagramProtocol):
@@ -230,13 +232,32 @@ class GossipNode(asyncio.DatagramProtocol):
         self.cpu_percent = None
         self.ram_information = {}
 
+        # Heartbeats reuse this node's existing UDP transport.
+        self.heartbeat_manager = HeartbeatManager(self.peer_id)
+
+        # Register seed peers for heartbeat monitoring.
+        for peer in self.seed_peers:
+            peer_id = f"{peer['host']}:{peer['port']}"
+
+            self.heartbeat_manager.add_peer(
+                peer_id,
+                peer["host"],
+                peer["port"]
+            )
+
     def connection_made(self, transport):
         self.transport = transport
+
+        # Give the existing UDP transport to the heartbeat manager.
+        self.heartbeat_manager.set_transport(transport)
 
         print("\nMeshWeaver Gossip Node Started")
         print(f"Node ID: {self.peer_id}")
         print(f"Listening on: {self.host}:{self.port}")
         print(f"Gossip interval: {GOSSIP_INTERVAL} seconds")
+        print("Heartbeat interval: 5 seconds")
+        print("SUSPECT timeout: 10 seconds")
+        print("OFFLINE timeout: 20 seconds")
         print(f"Maximum known peers: {MAX_PEERS}")
 
         asyncio.create_task(self.gossip_loop())
@@ -267,10 +288,17 @@ class GossipNode(asyncio.DatagramProtocol):
             "last_seen": time.time()
         }
 
+        # Register discovered peer with heartbeat manager.
+        self.heartbeat_manager.add_peer(
+            peer_id,
+            peer["host"],
+            peer["port"]
+        )
+
     def datagram_received(self, data, addr):
 
         if len(data) > MAX_MESSAGE_SIZE:
-            print("Rejected oversized gossip message.")
+            print("Rejected oversized UDP message.")
             return
 
         try:
@@ -279,7 +307,16 @@ class GossipNode(asyncio.DatagramProtocol):
             if not isinstance(message, dict):
                 return
 
-            if message.get("type") != "gossip":
+            message_type = message.get("type")
+
+            # Handle heartbeat messages on the same Gossip endpoint.
+            if message_type in ("HEARTBEAT", "HEARTBEAT_ACK"):
+
+                self.heartbeat_manager.handle_message(data, addr)
+                return
+
+            # Existing Gossip protocol continues using JSON.
+            if message_type != "gossip":
                 return
 
             sender = message.get("sender")
@@ -333,7 +370,7 @@ class GossipNode(asyncio.DatagramProtocol):
             TypeError,
             RecursionError
         ) as error:
-            print(f"Invalid gossip message: {error}")
+            print(f"Invalid UDP message: {error}")
 
     def remove_stale_peers(self):
         current_time = time.time()
@@ -346,7 +383,11 @@ class GossipNode(asyncio.DatagramProtocol):
 
         for peer_id in stale_peers:
             del self.known_peers[peer_id]
-            print(f"Removed inactive peer: {peer_id}")
+
+            # Do not remove heartbeat tracking here.
+            # It must remain active to detect OFFLINE state
+            # and allow the peer to recover later.
+            print(f"Removed stale Gossip information: {peer_id}")
 
     async def gossip_loop(self):
 
@@ -399,6 +440,12 @@ class GossipNode(asyncio.DatagramProtocol):
                         f"{destination[0]}:{destination[1]}"
                     )
 
+                # Send heartbeat requests using the same UDP endpoint.
+                self.heartbeat_manager.send_heartbeats()
+
+                # Check ALIVE, SUSPECT and OFFLINE transitions.
+                self.heartbeat_manager.check_peer_states()
+
                 print(
                     f"\n[{self.peer_id}] "
                     f"CPU: {self.cpu_percent}% | "
@@ -411,7 +458,7 @@ class GossipNode(asyncio.DatagramProtocol):
                 )
 
             except (OSError, ValueError, RuntimeError) as error:
-                print(f"Gossip error: {error}")
+                print(f"Gossip or heartbeat error: {error}")
 
             await asyncio.sleep(GOSSIP_INTERVAL)
 
@@ -455,12 +502,6 @@ async def main():
         try:
             peer_host, peer_port = peer.rsplit(":", 1)
             peer_port = int(peer_port)
-
-            seed = {
-                "peer_id": f"{peer_host}:{peer_port}",
-                "host": peer_host,
-                "port": peer_port
-            }
 
             if (
                 not peer_host

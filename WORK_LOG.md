@@ -414,4 +414,64 @@ Improved understanding of heartbeat request-response messages, unique request id
 
 Continue Fault Tolerance implementation by developing and testing heartbeat communication between peer nodes while preserving existing task execution and Gossip functionality.
 
-**Git Commit ID:** 9e6d117
+**Git Commit ID:** 59365de
+
+
+---
+
+## Day 12 - Heartbeat Integration, Peer Failure Detection and Recovery
+
+**Status:** Completed
+
+**Objective:**
+
+Integrate the heartbeat protocol with the existing Gossip UDP endpoint and implement automatic peer health monitoring using the team-approved heartbeat intervals and timeout thresholds.
+
+**Files Created:**
+- `project/MeshWeaver/heartbeat_manager.py`
+- `project/MeshWeaver/test_heartbeat_manager.py`
+- `project/MeshWeaver/test_gossip_heartbeat.py`
+
+**Files Updated:**
+- `project/MeshWeaver/heartbeat.py`
+- `project/MeshWeaver/gossip.py`
+- `project/MeshWeaver/test_heartbeat.py`
+
+**Work Performed:**
+- Integrated HEARTBEAT and HEARTBEAT_ACK messages with the existing Gossip UDP endpoint.
+- Used JSON messages containing sender_id, request_id, and timestamp.
+- Implemented automatic heartbeat requests at 5-second intervals.
+- Configured peer health monitoring with a 10-second SUSPECT timeout and a 20-second OFFLINE timeout.
+- Added sender-address verification and matching request ID validation.
+- Implemented automatic cleanup of expired pending heartbeat requests.
+- Rejected unmatched and expired heartbeat acknowledgements.
+- Prevented unknown acknowledgements from registering unverified peers.
+- Preserved the existing Gossip CPU and RAM resource-sharing functionality.
+- Verified peer recovery after restarting an offline peer.
+
+**Testing and Verification:**
+- All 12 heartbeat protocol tests passed.
+- All 9 heartbeat manager tests passed.
+- All 3 Gossip-heartbeat integration tests passed.
+- All 7 existing Gossip validation tests passed.
+- All 8 peer health monitoring tests passed.
+- Complete automated test suite: 39 tests passed successfully.
+- Python syntax compilation completed successfully for all modified Python modules.
+- Performed live two-node UDP testing and verified heartbeat request-response communication.
+- Verified peer transitions from ALIVE to SUSPECT to OFFLINE and recovery back to ALIVE.
+
+**Learning Outcome:**
+
+Improved understanding of UDP-based heartbeat communication, JSON message validation, request-response correlation, automatic failure detection, pending request management, peer recovery, and integration testing within a distributed peer-to-peer system.
+
+**Pending Integration Work:**
+- Task Router notification when a peer becomes OFFLINE.
+- Identification and handling of unfinished tasks assigned to failed peers.
+- Retry-policy-based task rerouting with protection against duplicate non-idempotent execution.
+- Integration with the agreed task assignment and routing interfaces in coordination with Member 1.
+
+**Next Day's Plan:**
+
+Coordinate with Member 1 to confirm the Task Router integration interface and implement the remaining failed-task handling and rerouting workflow without disrupting existing task execution.
+
+**Git Commit ID:** Pending

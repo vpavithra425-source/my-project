@@ -1,11 +1,17 @@
-﻿import json
+
+import json
 import uuid
+import time
+import math
 
 
 MAX_MESSAGE_SIZE = 4096
 
+HEARTBEAT = "HEARTBEAT"
+HEARTBEAT_ACK = "HEARTBEAT_ACK"
 
-def create_heartbeat(sender_id, request_id=None):
+
+def create_heartbeat(sender_id, request_id=None, timestamp=None):
     """Create a heartbeat request with a unique request ID."""
 
     if not isinstance(sender_id, str) or not sender_id.strip():
@@ -17,14 +23,23 @@ def create_heartbeat(sender_id, request_id=None):
     if not isinstance(request_id, str) or not request_id.strip():
         raise ValueError("request_id must be a non-empty string.")
 
-    return {
-        "type": "heartbeat",
+    if timestamp is None:
+        timestamp = time.time()
+
+    message = {
+        "type": HEARTBEAT,
         "sender_id": sender_id,
-        "request_id": request_id
+        "request_id": request_id,
+        "timestamp": timestamp
     }
 
+    if not validate_heartbeat_message(message):
+        raise ValueError("Invalid heartbeat timestamp.")
 
-def create_heartbeat_ack(sender_id, request_id):
+    return message
+
+
+def create_heartbeat_ack(sender_id, request_id, timestamp=None):
     """Create an acknowledgement for a heartbeat request."""
 
     if not isinstance(sender_id, str) or not sender_id.strip():
@@ -33,11 +48,20 @@ def create_heartbeat_ack(sender_id, request_id):
     if not isinstance(request_id, str) or not request_id.strip():
         raise ValueError("request_id must be a non-empty string.")
 
-    return {
-        "type": "heartbeat_ack",
+    if timestamp is None:
+        timestamp = time.time()
+
+    message = {
+        "type": HEARTBEAT_ACK,
         "sender_id": sender_id,
-        "request_id": request_id
+        "request_id": request_id,
+        "timestamp": timestamp
     }
+
+    if not validate_heartbeat_message(message):
+        raise ValueError("Invalid heartbeat timestamp.")
+
+    return message
 
 
 def validate_heartbeat_message(message):
@@ -46,16 +70,23 @@ def validate_heartbeat_message(message):
     if not isinstance(message, dict):
         return False
 
-    if message.get("type") not in ("heartbeat", "heartbeat_ack"):
+    if message.get("type") not in (HEARTBEAT, HEARTBEAT_ACK):
         return False
 
     sender_id = message.get("sender_id")
     request_id = message.get("request_id")
+    timestamp = message.get("timestamp")
 
     if not isinstance(sender_id, str) or not sender_id.strip():
         return False
 
     if not isinstance(request_id, str) or not request_id.strip():
+        return False
+
+    if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)):
+        return False
+
+    if not math.isfinite(timestamp) or timestamp <= 0:
         return False
 
     return True
