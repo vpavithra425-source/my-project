@@ -1,69 +1,76 @@
-import asyncio
-import cloudpickle
+﻿import asyncio
+import json
+import ssl
+import time
+import uuid
+
+from cryptography.hazmat.primitives import serialization
+from security import sign_message
+from task_protocol import receive_message, send_message
 
 
-# Python function that we want the server to execute
-def add_numbers(a, b):
-    return a + b
+HOST = "127.0.0.1"
+PORT = 9999
 
 
-class ClientNode(asyncio.DatagramProtocol):
-
-    def __init__(self, response_future):
-        self.response_future = response_future
-
-    def connection_made(self, transport):
-        self.transport = transport
-
-        # Prepare the function and arguments
-        task = (add_numbers, (10, 20))
-
-        # Serialize the task
-        task_data = cloudpickle.dumps(task)
-
-        print("Client Node started.")
-        print("Sending remote task: add_numbers(10, 20)")
-        print("Task sent to Server Node.")
-
-        # Send the task to the server
-        self.transport.sendto(
-            task_data,
-            ("127.0.0.1", 9999)
+def load_private_key():
+    with open("keys/client_private.pem", "rb") as file:
+        return serialization.load_pem_private_key(
+            file.read(),
+            password=None
         )
-
-    def datagram_received(self, data, addr):
-
-        # Deserialize the server response
-        status, result = cloudpickle.loads(data)
-
-        if status == "success":
-            print(f"\nRemote task result: {result}")
-        else:
-            print(f"\nRemote task failed: {result}")
-
-        if not self.response_future.done():
-            self.response_future.set_result(result)
 
 
 async def main():
+    private_key = load_private_key()
 
-    loop = asyncio.get_running_loop()
+    # Prepare the task request.
+    message = {
+        "task_id": str(uuid.uuid4()),
+        "task_name": "add_numbers",
+        "arguments": [10, 20],
+        "timestamp": time.time(),
+        "nonce": str(uuid.uuid4())
+    }
 
-    response_future = loop.create_future()
+    # Sign the complete task request.
+    message["signature"] = sign_message(message, private_key)
 
-    transport, protocol = await loop.create_datagram_endpoint(
-        lambda: ClientNode(response_future),
-        local_addr=("127.0.0.1", 0)
+    # Verify the server using its trusted certificate.
+    client_context = ssl.create_default_context(
+        ssl.Purpose.SERVER_AUTH,
+        cafile="certificates/server.crt"
     )
+    client_context.minimum_version = ssl.TLSVersion.TLSv1_2
+
+    print("MeshWeaver secure client started.")
+    print("Connecting to server using TLS...")
 
     try:
-        await asyncio.wait_for(response_future, timeout=10)
+        reader, writer = await asyncio.open_connection(
+            HOST,
+            PORT,
+            ssl=client_context,
+            server_hostname="localhost"
+        )
 
-    except asyncio.TimeoutError:
-        print("Server did not respond.")
+        print("TLS connection established.")
+        print("Sending signed task: add_numbers(10, 20)")
 
-    finally:
-        transport.close()
+        await send_message(writer, message)
+
+        response = await receive_message(reader)
+
+        if response.get("status") == "success":
+            print(f"Remote task result: {response.get('result')}")
+        else:
+            print(f"Remote task failed: {response.get('error')}")
+
+        writer.close()
+        await writer.wait_closed()
+
+    except (OSError, ssl.SSLError, asyncio.IncompleteReadError, ValueError) as error:
+        print(f"Secure communication failed: {error}")
 
 
 if __name__ == "__main__":
