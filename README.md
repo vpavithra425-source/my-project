@@ -121,3 +121,110 @@ Week 1 networking foundation and Week 2 Kademlia peer discovery are the current 
 **Language:** Python
 
 **Development:** Team Project
+
+
+---
+
+## Week 4 - Security Implementation (Member 3)
+
+### Overview
+
+Implemented a security layer for MeshWeaver task communication to protect requests from unauthorized access, tampering, and replay attacks.
+
+### Security Features
+
+1. **TLS Encryption**
+   - Configured TLS-secured TCP communication between client and server.
+   - Enforced TLS 1.2 or higher.
+   - Configured server certificate verification on the client.
+
+2. **Ed25519 Digital Signatures**
+   - Generated public and private key pairs.
+   - Signed outgoing task requests.
+   - Verified signatures on the server before accepting requests.
+
+3. **Payload Integrity Verification**
+   - Implemented SHA-256 payload digest calculation.
+   - Included the arguments digest in the signed request.
+   - Recalculated and verified the digest on the server.
+
+4. **Sender Identity Validation**
+   - Added sender identification to task requests.
+   - Configured a trusted sender identity on the server.
+   - Rejected requests from untrusted sender identities.
+
+5. **Replay Attack Prevention**
+   - Added unique nonces and timestamps to task requests.
+   - Rejected expired requests.
+   - Tracked previously used nonces to prevent duplicate requests.
+
+### Security Modules
+
+| File | Responsibility |
+|---|---|
+| security.py | Ed25519 signatures and SHA-256 digest |
+| generate_keys.py | Client key-pair generation |
+| generate_cert.py | Development TLS certificate generation |
+| client.py | TLS connection and signed task requests |
+| server.py | TLS server, signature and request validation |
+| task_protocol.py | Length-prefixed JSON communication |
+| test_security.py | Digital signature unit tests |
+| test_replay.py | Replay attack testing |
+| test_secure_rejection.py | Modified request rejection |
+| test_request_validation.py | Sender and digest validation |
+
+### Security Testing
+
+The following tests have been successfully executed:
+
+- Valid signed task request accepted.
+- Invalid and modified signatures rejected.
+- Incorrect payload digest rejected.
+- Untrusted sender identity rejected.
+- Replayed task request rejected.
+- TLS-secured task execution successfully returned the expected result.
+
+### Running the Security Demo
+
+Install dependencies:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Generate development certificates and client keys:
+
+```powershell
+python generate_cert.py
+python generate_keys.py
+```
+
+Configure the trusted client public key:
+
+```powershell
+Copy-Item .\keys\client_public.hex .\trusted_client_public.hex
+```
+
+Start the server:
+
+```powershell
+python server.py
+```
+
+In another terminal, run the client:
+
+```powershell
+python client.py
+```
+
+### Security Notes
+
+- Private keys must never be committed to GitHub.
+- The current implementation uses a locally trusted client public key.
+- The development TLS certificate is self-signed.
+- TLS protection currently applies to the TCP task communication path, not Kademlia UDP discovery or gossip.
+- Nonce tracking is currently maintained in server memory.
+
+**Member:** 3
+
+**Module:** TLS Security and Cryptographic Signature Verification
