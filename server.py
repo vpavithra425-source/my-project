@@ -16,6 +16,7 @@ TRUSTED_SENDER_ID = "meshweaver-client-1"
 
 # Store nonces to prevent replay attacks.
 seen_nonces = {}
+nonce_lock = asyncio.Lock()
 
 
 def load_trusted_public_key():
@@ -86,22 +87,28 @@ async def handle_client(reader, writer):
         if not isinstance(nonce, str) or not nonce or len(nonce) > 128:
             raise ValueError("Invalid nonce.")
 
-        # Remove expired nonce entries.
-        current_time = time.time()
-        expired = [
-            key for key, expiry in seen_nonces.items()
-            if expiry < current_time
-        ]
+        # Check and record nonces atomically to prevent concurrent replay.
+        async with nonce_lock:
+            current_time = time.time()
 
-        for key in expired:
-            del seen_nonces[key]
+            # Remove expired nonce entries.
+            expired = [
+                key for key, expiry in seen_nonces.items()
+                if expiry < current_time
+            ]
 
-        if nonce in seen_nonces:
-            raise ValueError("Replay attack detected: nonce already used.")
+            for key in expired:
+                del seen_nonces[key]
 
-        # Record the nonce only after signature and timestamp validation.
-        seen_nonces[nonce] = current_time + MESSAGE_VALIDITY_SECONDS
+            if nonce in seen_nonces:
+                raise ValueError(
+                    "Replay attack detected: nonce already used."
+                )
 
+            # Record the nonce after validation.
+            seen_nonces[nonce] = (
+                current_time + MESSAGE_VALIDITY_SECONDS
+            )
         # Execute only approved functions.
         handler = TASK_HANDLERS.get(task_name)
 
