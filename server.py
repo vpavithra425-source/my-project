@@ -121,6 +121,7 @@ async def handle_client(reader, writer):
             or any(
                 isinstance(argument, bool)
                 or not isinstance(argument, (int, float))
+                or abs(argument) > 1_000_000_000_000
                 for argument in arguments
             )
         ):
