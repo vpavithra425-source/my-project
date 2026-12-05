@@ -1,4 +1,3 @@
-
 import time
 
 from heartbeat import (
@@ -18,9 +17,13 @@ OFFLINE_TIMEOUT = 20
 class HeartbeatManager:
     """Manage heartbeat requests and peer health over an existing UDP transport."""
 
-    def __init__(self, sender_id, transport=None):
+    def __init__(self, sender_id, transport=None, on_peer_offline=None):
         self.sender_id = sender_id
         self.transport = transport
+        self.on_peer_offline = on_peer_offline
+
+        if on_peer_offline is not None and not callable(on_peer_offline):
+            raise ValueError("on_peer_offline must be callable.")
 
         self.health_monitor = PeerHealthMonitor(
             suspect_after=SUSPECT_TIMEOUT,
@@ -138,7 +141,7 @@ class HeartbeatManager:
             print(f"Heartbeat ACK received from {peer_id}.")
 
     def check_peer_states(self):
-        """Detect and report peer health state transitions."""
+        """Detect state transitions and notify when a peer becomes OFFLINE."""
 
         states = self.health_monitor.get_all_states()
 
@@ -149,6 +152,14 @@ class HeartbeatManager:
             if previous_state != state:
                 print(f"Peer {peer_id}: {state}")
                 self.reported_states[peer_id] = state
+
+                if state == "OFFLINE" and self.on_peer_offline is not None:
+                    try:
+                        self.on_peer_offline(peer_id)
+                    except Exception as error:
+                        print(
+                            f"Offline callback error for {peer_id}: {error}"
+                        )
 
     def remove_peer(self, peer_id):
         self.peers.pop(peer_id, None)

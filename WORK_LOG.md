@@ -474,4 +474,58 @@ Improved understanding of UDP-based heartbeat communication, JSON message valida
 
 Coordinate with Member 1 to confirm the Task Router integration interface and implement the remaining failed-task handling and rerouting workflow without disrupting existing task execution.
 
+**Git Commit ID:** 3bb96ec
+
+## Day 13 – Task Tracking and Peer Offline Notification
+
+**Date:** December 5, 2026
+
+**Objective:**
+
+Develop a task tracking foundation for fault tolerance and extend heartbeat monitoring with an event callback when a peer transitions to the OFFLINE state.
+
+**Files Created:**
+- `project/MeshWeaver/task_tracker.py`
+- `project/MeshWeaver/test_task_tracker.py`
+- `project/MeshWeaver/test_heartbeat_callback.py`
+
+**Files Updated:**
+- `project/MeshWeaver/heartbeat_manager.py`
+
+**Work Performed:**
+- Implemented TaskTracker to register tasks and maintain task ownership and execution status.
+- Added task claiming and completion controls to prevent duplicate claims and invalid state transitions.
+- Implemented identification of unfinished tasks assigned to an offline peer.
+- Added retry eligibility checks for idempotent tasks and configurable retry limits.
+- Added task reassignment support after an eligible retry request.
+- Extended HeartbeatManager with an optional peer-offline callback.
+- Ensured the callback runs only when a peer transitions into the OFFLINE state, rather than repeatedly during the same state.
+- Verified that a recovered peer can trigger a new offline notification after another failure.
+- Preserved existing heartbeat request-response handling and UDP transport integration.
+
+**Testing and Verification:**
+- All 14 TaskTracker tests passed.
+- All 4 heartbeat callback tests passed.
+- All 9 existing heartbeat manager tests passed.
+- All 3 Gossip-heartbeat integration tests passed.
+- All 12 heartbeat protocol tests passed.
+- All 7 Gossip validation tests passed.
+- All 8 peer health tests passed.
+- Complete automated test suite: 57 tests passed successfully.
+- Python syntax compilation passed for the updated HeartbeatManager and TaskTracker modules.
+
+**Learning Outcome:**
+
+Improved understanding of task lifecycle management, peer failure notifications, idempotency, retry limits, safe reassignment foundations, and unit testing of failure-recovery behaviour in a distributed system.
+
+**Pending Integration Work:**
+- Connect the offline callback to the actual Task Router.
+- Confirm the task assignment and routing interfaces with Member 1.
+- Integrate unfinished-task handling and retry-based rerouting with the agreed router workflow.
+- Validate duplicate-execution protection and peer recovery through the integrated task execution path.
+
+**Next Day's Plan:**
+
+Coordinate with Member 1 to confirm the Task Router interface and integrate the TaskTracker and offline notification callback with the actual routing workflow. Verify failed-task handling, safe retries, and peer recovery without disrupting existing task execution.
+
 **Git Commit ID:** Pending
