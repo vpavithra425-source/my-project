@@ -3,14 +3,16 @@ import json
 import ssl
 import time
 import uuid
+import hmac
 
-from security import verify_signature
+from security import verify_signature, calculate_payload_digest
 from task_protocol import receive_message, send_message
 
 
 HOST = "127.0.0.1"
 PORT = 9999
 MESSAGE_VALIDITY_SECONDS = 300
+TRUSTED_SENDER_ID = "meshweaver-client-1"
 
 # Store nonces to prevent replay attacks.
 seen_nonces = {}
@@ -50,20 +52,30 @@ async def handle_client(reader, writer):
 
         # Validate task identity and required fields.
         task_id = message.get("task_id")
+        sender_id = message.get("sender_id")
         task_name = message.get("task_name")
         arguments = message.get("arguments")
+        arguments_digest = message.get("arguments_digest")
         timestamp = message.get("timestamp")
         nonce = message.get("nonce")
 
         if not isinstance(task_id, str) or not task_id:
             raise ValueError("Invalid task ID.")
+        if sender_id != TRUSTED_SENDER_ID:
+            raise ValueError("Untrusted sender identity.")
 
         if not isinstance(task_name, str):
             raise ValueError("Invalid task name.")
 
         if not isinstance(arguments, list):
             raise ValueError("Arguments must be a list.")
+        expected_digest = calculate_payload_digest(arguments)
 
+        if (
+            not isinstance(arguments_digest, str)
+            or not hmac.compare_digest(arguments_digest, expected_digest)
+        ):
+            raise ValueError("Task arguments digest mismatch.")
         if (
             isinstance(timestamp, bool)
             or not isinstance(timestamp, (int, float))

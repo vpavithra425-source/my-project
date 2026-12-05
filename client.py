@@ -5,12 +5,13 @@ import time
 import uuid
 
 from cryptography.hazmat.primitives import serialization
-from security import sign_message
+from security import sign_message, calculate_payload_digest
 from task_protocol import receive_message, send_message
 
 
 HOST = "127.0.0.1"
 PORT = 9999
+SENDER_ID = "meshweaver-client-1"
 
 
 def load_private_key():
@@ -25,14 +26,17 @@ async def main():
     private_key = load_private_key()
 
     # Prepare the task request.
+    arguments = [10, 20]
+
     message = {
         "task_id": str(uuid.uuid4()),
+        "sender_id": SENDER_ID,
         "task_name": "add_numbers",
-        "arguments": [10, 20],
+        "arguments": arguments,
+        "arguments_digest": calculate_payload_digest(arguments),
         "timestamp": time.time(),
         "nonce": str(uuid.uuid4())
     }
-
     # Sign the complete task request.
     message["signature"] = sign_message(message, private_key)
 

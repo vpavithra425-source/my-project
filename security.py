@@ -96,3 +96,20 @@ def verify_signature(message, public_key_hex):
 
     except (ValueError, InvalidSignature):
         return False
+def calculate_payload_digest(payload):
+    """Calculate a SHA-256 digest of a JSON-compatible payload."""
+    import hashlib
+
+    try:
+        payload_bytes = json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+            allow_nan=False
+        ).encode("utf-8")
+
+        return hashlib.sha256(payload_bytes).hexdigest()
+
+    except (TypeError, ValueError) as error:
+        raise ValueError("Invalid payload for digest calculation.") from error

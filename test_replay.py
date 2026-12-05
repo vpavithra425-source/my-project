@@ -4,7 +4,7 @@ import time
 import uuid
 
 from cryptography.hazmat.primitives import serialization
-from security import sign_message
+from security import sign_message, calculate_payload_digest
 from task_protocol import receive_message, send_message
 
 
@@ -32,10 +32,14 @@ async def main():
             password=None
         )
 
+    arguments = [10, 20]
+
     message = {
         "task_id": str(uuid.uuid4()),
+        "sender_id": "meshweaver-client-1",
         "task_name": "add_numbers",
-        "arguments": [10, 20],
+        "arguments": arguments,
+        "arguments_digest": calculate_payload_digest(arguments),
         "timestamp": time.time(),
         "nonce": str(uuid.uuid4())
     }
