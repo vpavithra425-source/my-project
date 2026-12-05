@@ -70,12 +70,13 @@ async def main():
         else:
             print(f"Remote task failed: {response.get('error')}")
 
-        writer.close()
-        await writer.wait_closed()
-
     except (OSError, ssl.SSLError, asyncio.IncompleteReadError, ValueError) as error:
         print(f"Secure communication failed: {error}")
 
+    finally:
+        if "writer" in locals():
+            writer.close()
+            await writer.wait_closed()
 
 if __name__ == "__main__":
     asyncio.run(main())
