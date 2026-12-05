@@ -109,14 +109,24 @@ async def handle_client(reader, writer):
             seen_nonces[nonce] = (
                 current_time + MESSAGE_VALIDITY_SECONDS
             )
-        # Execute only approved functions.
-        handler = TASK_HANDLERS.get(task_name)
+            # Execute only approved functions.
+            handler = TASK_HANDLERS.get(task_name)
 
         if handler is None:
             raise ValueError("Task is not allowed.")
 
-        result = handler(*arguments)
+        # Validate the number and types of task arguments.
+        if (
+            len(arguments) != 2
+            or any(
+                isinstance(argument, bool)
+                or not isinstance(argument, (int, float))
+                for argument in arguments
+            )
+        ):
+            raise ValueError("Invalid task arguments.")
 
+        result = handler(*arguments)
         response = {
             "status": "success",
             "task_id": task_id,
