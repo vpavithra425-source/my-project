@@ -228,3 +228,30 @@ python client.py
 **Member:** 3
 
 **Module:** TLS Security and Cryptographic Signature Verification
+
+---
+
+### 6. Task Argument Validation
+
+Implemented additional server-side validation to prevent invalid and excessively large task arguments.
+
+**Validation Rules:**
+
+- Exactly two arguments are required for approved arithmetic tasks.
+- Only integer and floating-point values are accepted.
+- Boolean and string arguments are rejected.
+- Numeric values must not exceed 1 trillion in absolute value.
+- NaN, positive infinity, and negative infinity are rejected during secure JSON serialization and payload digest calculation.
+
+**Additional Security Tests:**
+
+| Test File | Purpose |
+|---|---|
+| test_argument_validation.py | Tests invalid argument count and types |
+| test_large_arguments.py | Tests oversized numeric arguments |
+| test_argument_boundaries.py | Tests maximum positive and negative values |
+| test_non_finite_numbers.py | Tests NaN and infinity rejection |
+
+All four argument validation tests, the oversized argument test, both boundary tests, and all three non-finite number tests passed.
+
+These checks help prevent malformed task requests from reaching task execution.
