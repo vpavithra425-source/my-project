@@ -8,6 +8,7 @@ import time
 from ctypes import wintypes
 
 from heartbeat_manager import HeartbeatManager
+from task_tracker import TaskTracker
 
 
 GOSSIP_INTERVAL = 5
@@ -232,8 +233,15 @@ class GossipNode(asyncio.DatagramProtocol):
         self.cpu_percent = None
         self.ram_information = {}
 
+        # Track tasks assigned to peers and handle offline notifications.
+        self.task_tracker = TaskTracker()
+        self.offline_task_events = []
+
         # Heartbeats reuse this node's existing UDP transport.
-        self.heartbeat_manager = HeartbeatManager(self.peer_id)
+        self.heartbeat_manager = HeartbeatManager(
+            self.peer_id,
+            on_peer_offline=self.handle_peer_offline
+        )
 
         # Register seed peers for heartbeat monitoring.
         for peer in self.seed_peers:
@@ -245,6 +253,24 @@ class GossipNode(asyncio.DatagramProtocol):
                 peer["port"]
             )
 
+    def handle_peer_offline(self, peer_id):
+        """Handle unfinished tasks when a monitored peer goes offline."""
+        affected_tasks = self.task_tracker.handle_peer_offline(peer_id)
+        self.offline_task_events.extend(affected_tasks)
+
+        for task in affected_tasks:
+            if task["retry_eligible"]:
+                print(
+                    f"Task {task['task_id']} failed on {peer_id}. "
+                    "Eligible for reassignment by the Task Router."
+                )
+            else:
+                print(
+                    f"Task {task['task_id']} failed on {peer_id}. "
+                    "Automatic retry is not permitted."
+                )
+
+        return affected_tasks
     def connection_made(self, transport):
         self.transport = transport
 

@@ -528,4 +528,51 @@ Improved understanding of task lifecycle management, peer failure notifications,
 
 Coordinate with Member 1 to confirm the Task Router interface and integrate the TaskTracker and offline notification callback with the actual routing workflow. Verify failed-task handling, safe retries, and peer recovery without disrupting existing task execution.
 
+**Git Commit ID:** 203ef6a
+
+## Day 14 – Gossip and TaskTracker Integration (December 6, 2026)
+
+**Objective:**
+
+Connect peer failure detection in GossipNode with TaskTracker so unfinished tasks assigned to an offline peer can be identified and their retry eligibility recorded.
+
+**Files Created:**
+- `project/MeshWeaver/test_gossip_task_tracker.py`
+
+**Files Updated:**
+- `project/MeshWeaver/gossip.py`
+
+**Work Performed:**
+- Integrated TaskTracker into GossipNode.
+- Connected HeartbeatManager's existing offline callback to the GossipNode peer-offline handler.
+- Added handling for unfinished tasks when a monitored peer transitions to OFFLINE.
+- Recorded affected task events and their retry eligibility.
+- Preserved idempotency-based retry restrictions for non-idempotent tasks.
+- Prevented duplicate offline task events during repeated OFFLINE state checks.
+- Continued using the existing UDP transport without introducing another UDP server.
+
+**Testing and Verification:**
+- All 5 new Gossip-TaskTracker integration tests passed.
+- Verified unfinished task failure handling after peer OFFLINE transition.
+- Verified retry eligibility for idempotent tasks.
+- Verified non-idempotent tasks are not automatically retry eligible.
+- Verified repeated OFFLINE checks do not create duplicate events.
+- Verified peers without registered tasks produce no task events.
+- Complete automated test suite: 62 tests passed successfully.
+- Python syntax compilation passed.
+- `git diff --check` passed.
+
+**Learning Outcome:**
+
+Improved understanding of integrating failure detection with task lifecycle management, callback-based event handling, retry eligibility, and testing interactions between distributed-system components.
+
+**Pending Integration Work:**
+- The repository does not yet contain the actual Task Router interface.
+- The existing client/server task execution path is not yet connected to TaskTracker task registration.
+- Automatic network-level task reassignment and actual router notification remain pending coordination with Member 1.
+
+**Next Day's Plan:**
+
+Coordinate with Member 1 to integrate task registration and offline failure handling with the actual Task Router. Verify end-to-end failed-task handling, safe reassignment, duplicate-execution protection, and peer recovery.
+
 **Git Commit ID:** Pending
