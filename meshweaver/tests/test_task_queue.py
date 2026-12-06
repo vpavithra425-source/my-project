@@ -47,3 +47,27 @@ async def test_multiple_tasks():
     queue.task_done()
 
     await asyncio.wait_for(queue.wait_until_empty(), timeout=2)
+
+
+@pytest.mark.asyncio
+async def test_reject_none_task():
+    queue = TaskQueue()
+
+    with pytest.raises(ValueError, match="Task cannot be None"):
+        await queue.add_task(None)
+
+
+@pytest.mark.asyncio
+async def test_reject_empty_task():
+    queue = TaskQueue()
+
+    with pytest.raises(ValueError, match="Task cannot be empty"):
+        await queue.add_task("")
+
+
+@pytest.mark.asyncio
+async def test_reject_whitespace_task():
+    queue = TaskQueue()
+
+    with pytest.raises(ValueError, match="Task cannot be empty"):
+        await queue.add_task("   ")
