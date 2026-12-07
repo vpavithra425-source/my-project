@@ -1,3 +1,4 @@
+
 import unittest
 from unittest.mock import patch
 
@@ -30,7 +31,7 @@ class TestGossipTaskTrackerIntegration(unittest.TestCase):
             timestamp=100
         )
 
-    def test_offline_peer_fails_unfinished_task(self):
+    def test_offline_peer_retries_idempotent_task_without_replacement(self):
         self.node.task_tracker.register_task(
             "task-1",
             self.peer_id,
@@ -44,8 +45,17 @@ class TestGossipTaskTrackerIntegration(unittest.TestCase):
 
         task = self.node.task_tracker.get_task("task-1")
 
-        self.assertEqual(task["status"], "FAILED")
-        self.assertEqual(task["failure_reason"], "Assigned peer went OFFLINE.")
+        self.assertEqual(task["status"], "PENDING")
+        self.assertIsNone(task["peer_id"])
+        self.assertEqual(task["retry_count"], 1)
+
+        self.assertEqual(
+            self.node.offline_task_events[0]["status"],
+            "FAILED"
+        )
+        self.assertTrue(
+            self.node.offline_task_events[0]["retry_eligible"]
+        )
 
     def test_offline_callback_marks_idempotent_task_retry_eligible(self):
         self.node.task_tracker.register_task(
@@ -78,9 +88,11 @@ class TestGossipTaskTrackerIntegration(unittest.TestCase):
         with patch("heartbeat_manager.time.monotonic", return_value=120):
             self.node.heartbeat_manager.check_peer_states()
 
-        self.assertEqual(
-            self.node.offline_task_events[0]["retry_eligible"],
-            False
+        task = self.node.task_tracker.get_task("task-3")
+
+        self.assertEqual(task["status"], "FAILED")
+        self.assertFalse(
+            self.node.offline_task_events[0]["retry_eligible"]
         )
 
     def test_repeated_offline_notification_does_not_duplicate_events(self):

@@ -577,3 +577,54 @@ Coordinate with Member 1 to integrate task registration and offline failure hand
 
 **Git Commit ID:** 11ea93b
 
+
+## Day 15 – Task Router and Safe Reassignment (December 7, 2026)
+
+**Objective:**
+
+Implement a TaskRouter foundation that selects healthy peers using CPU utilization and coordinates safe task reassignment when a peer goes OFFLINE.
+
+**Files Created:**
+- `project/MeshWeaver/task_router.py`
+- `project/MeshWeaver/test_task_router.py`
+
+**Files Updated:**
+- `project/MeshWeaver/gossip.py`
+- `project/MeshWeaver/test_gossip_task_tracker.py`
+
+**Work Performed:**
+- Implemented TaskRouter to select ALIVE peers based on the lowest reported CPU utilization.
+- Added validation to ignore invalid CPU values and exclude SUSPECT and OFFLINE peers.
+- Integrated TaskRouter with GossipNode using the existing peer information and HeartbeatManager health states.
+- Connected the peer-offline callback to TaskRouter for unfinished-task failure handling.
+- Implemented safe reassignment of retry-eligible idempotent tasks to another healthy peer.
+- Ensured the failed peer is excluded from replacement selection.
+- Preserved non-idempotent task failure behaviour without automatic retry.
+- Kept eligible tasks PENDING and unassigned when no healthy replacement peer is available.
+- Preserved the existing heartbeat and UDP transport implementation.
+
+**Testing and Verification:**
+- All 8 TaskRouter unit tests passed.
+- All 5 Gossip-TaskTracker integration tests passed.
+- Verified lowest-CPU peer selection and health-state filtering.
+- Verified idempotent task reassignment after peer failure.
+- Verified non-idempotent tasks are not automatically reassigned.
+- Verified tasks remain pending when no replacement peer is available.
+- Complete automated test suite: 70 tests passed successfully.
+- Python syntax compilation passed for the updated modules.
+
+**Learning Outcome:**
+
+Improved understanding of CPU-based peer selection, health-aware task routing, idempotency, retry-based reassignment, and integration between peer failure detection and task tracking.
+
+**Pending Integration Work:**
+- Confirm the actual Task Router interface and task dispatch workflow with Member 1.
+- Connect task assignment to the existing client/server execution path.
+- Implement and verify actual network-level task dispatch and end-to-end reassignment.
+- Validate duplicate-execution protection across the complete task execution workflow.
+
+**Next Day's Plan:**
+
+Coordinate with Member 1 to confirm the router interface and continue integrating task assignment with actual task execution. Verify end-to-end task dispatch, failure recovery, and safe reassignment without disrupting existing functionality.
+
+**Git Commit ID:** Pending

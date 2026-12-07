@@ -9,6 +9,7 @@ from ctypes import wintypes
 
 from heartbeat_manager import HeartbeatManager
 from task_tracker import TaskTracker
+from task_router import TaskRouter
 
 
 GOSSIP_INTERVAL = 5
@@ -243,6 +244,13 @@ class GossipNode(asyncio.DatagramProtocol):
             on_peer_offline=self.handle_peer_offline
         )
 
+        # Route tasks to healthy peers using their reported CPU usage.
+        self.task_router = TaskRouter(
+            task_tracker=self.task_tracker,
+            peer_provider=lambda: self.known_peers,
+            health_provider=self.heartbeat_manager.health_monitor.get_all_states
+        )
+
         # Register seed peers for heartbeat monitoring.
         for peer in self.seed_peers:
             peer_id = f"{peer['host']}:{peer['port']}"
@@ -254,20 +262,29 @@ class GossipNode(asyncio.DatagramProtocol):
             )
 
     def handle_peer_offline(self, peer_id):
-        """Handle unfinished tasks when a monitored peer goes offline."""
-        affected_tasks = self.task_tracker.handle_peer_offline(peer_id)
+        """Handle failed tasks and coordinate safe reassignment."""
+
+        routing_results = self.task_router.handle_peer_offline(peer_id)
+        affected_tasks = self.task_router.last_offline_events
+
         self.offline_task_events.extend(affected_tasks)
 
-        for task in affected_tasks:
-            if task["retry_eligible"]:
+        for result in routing_results:
+            if result["status"] == "REASSIGNED":
                 print(
-                    f"Task {task['task_id']} failed on {peer_id}. "
-                    "Eligible for reassignment by the Task Router."
+                    f"Task {result['task_id']} reassigned "
+                    f"from {peer_id} to {result['new_peer']}."
+                )
+            elif result["retry_eligible"]:
+                print(
+                    f"Task {result['task_id']} failed on {peer_id}; "
+                    "retry is pending because no healthy replacement "
+                    "peer is available."
                 )
             else:
                 print(
-                    f"Task {task['task_id']} failed on {peer_id}. "
-                    "Automatic retry is not permitted."
+                    f"Task {result['task_id']} failed on {peer_id}; "
+                    "automatic retry is not permitted."
                 )
 
         return affected_tasks
