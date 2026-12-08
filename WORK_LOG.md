@@ -628,3 +628,53 @@ Improved understanding of CPU-based peer selection, health-aware task routing, i
 Coordinate with Member 1 to confirm the router interface and continue integrating task assignment with actual task execution. Verify end-to-end task dispatch, failure recovery, and safe reassignment without disrupting existing functionality.
 
 **Git Commit ID:** e1baa38
+
+## Day 16 – Task Protocol and Execution Tracking Foundation (December 8, 2026)
+
+**Objective:**
+
+Strengthen task execution tracking and introduce a validated JSON-based task request/result protocol for MeshWeaver.
+
+**Files Created:**
+- `project/MeshWeaver/task_dispatcher.py`
+- `project/MeshWeaver/test_task_dispatcher.py`
+- `project/MeshWeaver/test_task_tracker_execution.py`
+- `project/MeshWeaver/json_task_protocol.py`
+- `project/MeshWeaver/test_json_task_protocol.py`
+
+**Files Updated:**
+- `project/MeshWeaver/task_tracker.py`
+
+**Work Performed:**
+- Added task failure handling through `mark_failed()` for tasks currently in the RUNNING state.
+- Added validation and storage of task failure reasons.
+- Created a JSON-based task protocol with TASK_REQUEST and TASK_RESULT message types.
+- Added support for allowlisted arithmetic operations: add, subtract, multiply, and divide.
+- Added validation for task IDs, sender IDs, argument types, argument counts, and message sizes.
+- Rejected unsupported operations, malformed JSON, boolean arguments, and non-finite numeric values.
+- Kept the JSON protocol separate from the existing Cloudpickle-based dispatcher.
+
+**Testing and Verification:**
+- All 15 JSON task protocol tests passed.
+- All 11 TaskDispatcher tests passed.
+- All 4 task execution tracking tests passed.
+- Complete automated test suite: 100 tests passed successfully.
+- Python syntax compilation passed for the JSON task protocol.
+- Existing Gossip, heartbeat, TaskRouter, and TaskTracker tests remained successful.
+
+**Learning Outcome:**
+
+Improved understanding of JSON message serialization, protocol validation, allowlisted task execution, task failure states, and automated regression testing.
+
+**Pending Integration Work:**
+- Connect the JSON task protocol to GossipNode's UDP message handling.
+- Integrate task dispatch with TaskRouter and actual worker execution.
+- Implement network-level result delivery and retry dispatch.
+- Verify duplicate-execution protection and end-to-end task recovery.
+- Review trusted-peer restrictions in the existing Cloudpickle-based dispatcher.
+
+**Next Day's Plan:**
+
+Continue integrating JSON task messages with the existing Gossip UDP endpoint and TaskRouter. Build and test actual worker-side task execution and result delivery without breaking heartbeat functionality.
+
+**Git Commit ID:** Pending

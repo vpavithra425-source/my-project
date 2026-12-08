@@ -1,4 +1,4 @@
-class TaskTracker:
+﻿class TaskTracker:
     """Track task ownership, execution status and safe retry eligibility."""
 
     PENDING = "PENDING"
@@ -78,6 +78,24 @@ class TaskTracker:
 
         task["status"] = self.COMPLETED
         task["failure_reason"] = None
+        return True
+
+    def mark_failed(self, task_id, reason):
+        """Mark a running task as failed after an execution error."""
+
+        task = self.tasks.get(task_id)
+
+        if task is None:
+            raise KeyError(f"Unknown task: {task_id}")
+
+        if task["status"] != self.RUNNING:
+            return False
+
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("Failure reason must be a non-empty string.")
+
+        task["status"] = self.FAILED
+        task["failure_reason"] = reason
         return True
 
     def handle_peer_offline(self, peer_id):
