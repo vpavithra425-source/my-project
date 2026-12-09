@@ -10,6 +10,7 @@ from ctypes import wintypes
 from heartbeat_manager import HeartbeatManager
 from task_tracker import TaskTracker
 from task_router import TaskRouter
+from task_network import TaskNetwork
 
 
 GOSSIP_INTERVAL = 5
@@ -238,6 +239,14 @@ class GossipNode(asyncio.DatagramProtocol):
         self.task_tracker = TaskTracker()
         self.offline_task_events = []
 
+        # Handle task requests and results over the existing UDP endpoint.
+        self.task_results = {}
+        self.task_network = TaskNetwork(
+            self.peer_id,
+            peer_validator=self._validate_task_sender,
+            on_task_result=self._handle_task_result
+        )
+
         # Heartbeats reuse this node's existing UDP transport.
         self.heartbeat_manager = HeartbeatManager(
             self.peer_id,
@@ -261,6 +270,34 @@ class GossipNode(asyncio.DatagramProtocol):
                 peer["port"]
             )
 
+    def _validate_task_sender(self, sender_id, addr):
+        """Accept task messages only from a registered peer address."""
+
+        if (
+            not isinstance(addr, tuple)
+            or len(addr) < 2
+            or not isinstance(addr[0], str)
+            or not isinstance(addr[1], int)
+            or isinstance(addr[1], bool)
+        ):
+            return False
+
+        peer = self.known_peers.get(sender_id)
+
+        if not isinstance(peer, dict):
+            return False
+
+        return (
+            peer.get("peer_id") == sender_id
+            and peer.get("host") == addr[0]
+            and peer.get("port") == addr[1]
+            and sender_id == f"{addr[0]}:{addr[1]}"
+        )
+
+    def _handle_task_result(self, result):
+        """Store a result received from a registered worker."""
+
+        self.task_results[result["task_id"]] = result
     def handle_peer_offline(self, peer_id):
         """Handle failed tasks and coordinate safe reassignment."""
 
@@ -293,6 +330,7 @@ class GossipNode(asyncio.DatagramProtocol):
 
         # Give the existing UDP transport to the heartbeat manager.
         self.heartbeat_manager.set_transport(transport)
+        self.task_network.set_transport(transport)
 
         print("\nMeshWeaver Gossip Node Started")
         print(f"Node ID: {self.peer_id}")
@@ -356,6 +394,10 @@ class GossipNode(asyncio.DatagramProtocol):
             if message_type in ("HEARTBEAT", "HEARTBEAT_ACK"):
 
                 self.heartbeat_manager.handle_message(data, addr)
+            # Handle task requests and results on the same UDP endpoint.
+            if message_type in ("TASK_REQUEST", "TASK_RESULT"):
+                self.task_network.handle_datagram(data, addr)
+                return
                 return
 
             # Existing Gossip protocol continues using JSON.
@@ -583,3 +625,8 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
+
+
+
+
