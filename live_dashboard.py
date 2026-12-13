@@ -10,8 +10,11 @@ from rich.columns import Columns
 from rich.layout import Layout
 
 from dashboard_data import peers, tasks, network
+from task_router import TaskRouter
 
 console = Console()
+
+router=TaskRouter()
 
 
 def create_dashboard():
@@ -33,7 +36,30 @@ def create_dashboard():
             f"{info['ram']}%"
         )
 
-    # Task status table
+# Task routing information
+    for name, info in peers.items():
+        if info["status"] == "Active":
+            router.update_peer(
+                info["host"],
+                info["port"],
+                info["cpu"]
+            )
+
+    routing_message = "No available peers"
+
+    try:
+        selected_peer = router.select_peer()
+        routing_message = (
+            f"Selected Peer: {selected_peer[0]}:{selected_peer[1]}"
+        )
+    except RuntimeError:
+        pass
+
+    routing_panel = Panel(
+        routing_message,
+        title="Task Routing"
+    )
+        # Task status table
     task_table = Table(title="Task Execution")
     task_table.add_column("Task ID")
     task_table.add_column("Peer")
@@ -93,10 +119,11 @@ def create_dashboard():
     layout = Layout()
 
     layout.split_column(
-        Layout(summary, size=4),
-        Layout(Columns([peer_table, task_table]), ratio=2),
-        Layout(Columns([tree, system_panel]), ratio=1)
-    )
+    Layout(summary, size=4),
+    Layout(routing_panel, size=3),
+    Layout(Columns([peer_table, task_table]), ratio=2),
+    Layout(Columns([tree, system_panel]), ratio=1)
+)
 
     return layout
 
