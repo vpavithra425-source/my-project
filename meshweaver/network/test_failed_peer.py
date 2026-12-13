@@ -1,5 +1,5 @@
 import asyncio
-from dht import DHTNode
+from network.dht import DHTNode
 
 
 async def main():

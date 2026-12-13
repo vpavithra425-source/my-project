@@ -70,6 +70,11 @@ class PeerProtocol(asyncio.DatagramProtocol):
                 print("PONG received!")
 
             elif message["type"] == "GOSSIP":
+                self.node.peer_resources[address] = {
+                    "cpu": message["cpu"],
+                    "ram": message["ram"]
+                }
+
                 print("Gossip received from peer!")
                 print("CPU:", message["cpu"], "%")
                 print("RAM:", message["ram"], "%")
@@ -87,6 +92,7 @@ class PeerNode:
         self.transport = None
         self.protocol = None
         self.pending_tasks = {}
+        self.peer_resources = {}
 
     async def start(self, host="127.0.0.1", port=0):
         loop = asyncio.get_running_loop()

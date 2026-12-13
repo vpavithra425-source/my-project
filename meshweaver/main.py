@@ -3,6 +3,7 @@ import asyncio
 from broker.queue import TaskQueue
 from network.peer import PeerNode
 from network.dht import DHTNode
+from network.router import TaskRouter
 from network.monitoring.resources import get_resource_usage
 
 
@@ -35,6 +36,7 @@ async def main():
 
     node1 = PeerNode()
     node2 = PeerNode()
+    node3 = PeerNode()
 
     dht1 = DHTNode("127.0.0.1", 5000)
     dht2 = DHTNode("127.0.0.1", 5001)
@@ -45,11 +47,14 @@ async def main():
         # 1. Start Peer Nodes
         addr1 = await node1.start()
         addr2 = await node2.start()
+        addr3 = await node3.start()
 
         print("\nPeer network started!")
 
         # 2. PING / PONG
         node1.ping(*addr2)
+        node1.ping(*addr3)
+
         await asyncio.sleep(1)
 
         # 3. Start DHT Nodes
@@ -66,7 +71,55 @@ async def main():
 
         await asyncio.sleep(1)
 
-        # 6. Task Queue and Remote Task Execution
+        # 6. Resource Monitoring
+        usage1 = get_resource_usage()
+        usage2 = get_resource_usage()
+        usage3 = get_resource_usage()
+
+        print("\nResource Monitoring:")
+        print("Node 1 CPU:", usage1["cpu"], "%")
+        print("Node 2 CPU:", usage2["cpu"], "%")
+        print("Node 3 CPU:", usage3["cpu"], "%")
+
+        # 7. Gossip Protocol
+        node2.send_gossip(
+            addr1[0],
+            addr1[1],
+            usage2["cpu"],
+            usage2["ram"]
+        )
+
+        node3.send_gossip(
+            addr1[0],
+            addr1[1],
+            usage3["cpu"],
+            usage3["ram"]
+        )
+
+        await asyncio.sleep(1)
+
+        # 8. CPU-Based Task Routing
+        router = TaskRouter()
+
+        for address, resources in node1.peer_resources.items():
+            router.update_peer(
+                address[0],
+                address[1],
+                resources["cpu"]
+            )
+
+        selected_peer = router.select_peer()
+
+        print("\nTask Routing:")
+        print("Available peers:", router.peers)
+        print("Selected peer:", selected_peer)
+        print(
+            "Selected peer CPU:",
+            router.peers[selected_peer],
+            "%"
+        )
+
+        # 9. Task Queue and Remote Task Execution
         task_queue = TaskQueue()
 
         worker = asyncio.create_task(
@@ -75,8 +128,8 @@ async def main():
 
         await task_queue.add_task(
             (
-                addr2[0],
-                addr2[1],
+                selected_peer[0],
+                selected_peer[1],
                 add_numbers,
                 (10, 20),
                 {}
@@ -85,38 +138,16 @@ async def main():
 
         await task_queue.wait_until_empty()
 
-        print("Queue processing completed!")
+        print("\nQueue processing completed!")
 
         worker.cancel()
+
         await asyncio.gather(
             worker,
             return_exceptions=True
         )
+
         worker = None
-
-        # 7. Resource Monitoring
-        usage = get_resource_usage()
-
-        print("\nResource Monitoring:")
-        print("CPU Usage:", usage["cpu"], "%")
-        print("RAM Usage:", usage["ram"], "%")
-
-        # 8. Gossip Protocol
-        node1.send_gossip(
-            addr2[0],
-            addr2[1],
-            usage["cpu"],
-            usage["ram"]
-        )
-
-        node2.send_gossip(
-            addr1[0],
-            addr1[1],
-            usage["cpu"],
-            usage["ram"]
-        )
-
-        await asyncio.sleep(1)
 
         print("\nMeshWeaver integration test completed!")
 
@@ -127,6 +158,7 @@ async def main():
     finally:
         if worker is not None:
             worker.cancel()
+
             await asyncio.gather(
                 worker,
                 return_exceptions=True
@@ -134,6 +166,7 @@ async def main():
 
         node1.close()
         node2.close()
+        node3.close()
 
         if dht1.transport:
             dht1.transport.close()
