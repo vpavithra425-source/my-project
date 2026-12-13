@@ -1,4 +1,3 @@
-
 import argparse
 import asyncio
 import ctypes
@@ -216,7 +215,7 @@ def validate_peer(peer):
 
 
 # ==========================================
-# GOSSIP NODE WITH HEARTBEAT INTEGRATION
+# GOSSIP NODE WITH TASK DISPATCH INTEGRATION
 # ==========================================
 
 class GossipNode(asyncio.DatagramProtocol):
@@ -235,12 +234,15 @@ class GossipNode(asyncio.DatagramProtocol):
         self.cpu_percent = None
         self.ram_information = {}
 
-        # Track tasks assigned to peers and handle offline notifications.
+        # Track task ownership, execution and offline notifications.
         self.task_tracker = TaskTracker()
         self.offline_task_events = []
 
-        # Handle task requests and results over the existing UDP endpoint.
+        # Keep the original request so an eligible task can be retried.
+        self.task_payloads = {}
         self.task_results = {}
+
+        # Task messages share the existing Gossip UDP endpoint.
         self.task_network = TaskNetwork(
             self.peer_id,
             peer_validator=self._validate_task_sender,
@@ -294,12 +296,131 @@ class GossipNode(asyncio.DatagramProtocol):
             and sender_id == f"{addr[0]}:{addr[1]}"
         )
 
-    def _handle_task_result(self, result):
-        """Store a result received from a registered worker."""
+    def submit_task(
+        self,
+        task_id,
+        operation,
+        arguments,
+        idempotent=False,
+        max_retries=1
+    ):
+        """Register and dispatch a task to the healthiest available peer."""
 
-        self.task_results[result["task_id"]] = result
+        if self.transport is None:
+            raise RuntimeError("UDP transport is not configured.")
+
+        assignment = self.task_router.route_task(
+            task_id,
+            idempotent=idempotent,
+            max_retries=max_retries
+        )
+
+        if assignment is None:
+            return None
+
+        peer_id = assignment["peer_id"]
+        peer = self.known_peers.get(peer_id)
+
+        if peer is None:
+            task = self.task_tracker.get_task(task_id)
+            if task["status"] == TaskTracker.PENDING:
+                self.task_tracker.mark_failed(
+                    task_id,
+                    "Selected peer is no longer known."
+                )
+            return None
+
+        self.task_payloads[task_id] = {
+            "operation": operation,
+            "arguments": list(arguments) if isinstance(arguments, list) else arguments,
+        }
+
+        if not self.task_tracker.claim_task(task_id, peer_id):
+            self.task_payloads.pop(task_id, None)
+            raise RuntimeError("Task could not be claimed for execution.")
+
+        try:
+            self.task_network.send_task(
+                peer,
+                task_id,
+                operation,
+                arguments
+            )
+        except (OSError, ValueError, RuntimeError) as error:
+            self.task_tracker.mark_failed(
+                task_id,
+                f"Task dispatch failed: {error}"
+            )
+            self.task_network.pending_tasks.pop(task_id, None)
+            raise
+
+        return assignment
+
+    def _handle_task_result(self, result):
+        """Store worker results and update the tracked task state."""
+
+        task_id = result["task_id"]
+        self.task_results[task_id] = result
+
+        if task_id not in self.task_tracker.tasks:
+            return
+
+        task = self.task_tracker.get_task(task_id)
+
+        # Ignore results for tasks that are no longer running.
+        if task["status"] != TaskTracker.RUNNING:
+            return
+
+        if result["status"] == "success":
+            self.task_tracker.mark_completed(task_id)
+        else:
+            self.task_tracker.mark_failed(
+                task_id,
+                str(result["result"])
+            )
+
+    def _redispatch_reassigned_task(self, routing_result):
+        """Send an idempotent reassigned task to its replacement peer."""
+
+        task_id = routing_result["task_id"]
+        new_peer_id = routing_result["new_peer"]
+        payload = self.task_payloads.get(task_id)
+        peer = self.known_peers.get(new_peer_id)
+
+        if payload is None or peer is None:
+            print(
+                f"Task {task_id} was reassigned in tracking, but "
+                "its saved request or replacement peer is unavailable."
+            )
+            return False
+
+        if not self.task_tracker.claim_task(task_id, new_peer_id):
+            print(f"Task {task_id} could not be claimed by {new_peer_id}.")
+            return False
+
+        try:
+            self.task_network.send_task(
+                peer,
+                task_id,
+                payload["operation"],
+                payload["arguments"]
+            )
+        except (OSError, ValueError, RuntimeError) as error:
+            self.task_network.pending_tasks.pop(task_id, None)
+            self.task_tracker.mark_failed(
+                task_id,
+                f"Retry dispatch failed: {error}"
+            )
+            print(f"Task {task_id} retry dispatch failed: {error}")
+            return False
+
+        print(
+            f"Task {task_id} retry dispatched to {new_peer_id}."
+        )
+        return True
+
     def handle_peer_offline(self, peer_id):
-        """Handle failed tasks and coordinate safe reassignment."""
+        """Handle failed tasks and dispatch safe retries after reassignment."""
 
         routing_results = self.task_router.handle_peer_offline(peer_id)
         affected_tasks = self.task_router.last_offline_events
@@ -308,6 +429,7 @@ class GossipNode(asyncio.DatagramProtocol):
 
         for result in routing_results:
             if result["status"] == "REASSIGNED":
+                self._redispatch_reassigned_task(result)
                 print(
                     f"Task {result['task_id']} reassigned "
                     f"from {peer_id} to {result['new_peer']}."
@@ -325,6 +447,7 @@ class GossipNode(asyncio.DatagramProtocol):
                 )
 
         return affected_tasks
+
     def connection_made(self, transport):
         self.transport = transport
 
@@ -392,12 +515,11 @@ class GossipNode(asyncio.DatagramProtocol):
 
             # Handle heartbeat messages on the same Gossip endpoint.
             if message_type in ("HEARTBEAT", "HEARTBEAT_ACK"):
-
                 self.heartbeat_manager.handle_message(data, addr)
+
             # Handle task requests and results on the same UDP endpoint.
             if message_type in ("TASK_REQUEST", "TASK_RESULT"):
                 self.task_network.handle_datagram(data, addr)
-                return
                 return
 
             # Existing Gossip protocol continues using JSON.
@@ -410,8 +532,7 @@ class GossipNode(asyncio.DatagramProtocol):
                 print("Rejected invalid sender information.")
                 return
 
-            # Verify that the sender's port matches
-            # the actual UDP source port.
+            # Verify that the sender's port matches the actual UDP source port.
             if sender["port"] != addr[1]:
                 print("Rejected sender with mismatched port.")
                 return
@@ -469,8 +590,7 @@ class GossipNode(asyncio.DatagramProtocol):
         for peer_id in stale_peers:
             del self.known_peers[peer_id]
 
-            # Do not remove heartbeat tracking here.
-            # It must remain active to detect OFFLINE state
+            # Keep heartbeat tracking active to detect OFFLINE state
             # and allow the peer to recover later.
             print(f"Removed stale Gossip information: {peer_id}")
 
@@ -625,8 +745,3 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-
-
-
-
-
