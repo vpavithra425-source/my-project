@@ -5,7 +5,7 @@ from network.heartbeat import HEARTBEAT_TIMEOUT
 
 class LoadBalancer:
 
-def __init__(self, node):  
+ def __init__(self, node):  
     self.node = node  
 
 def get_local_resources(self):  
