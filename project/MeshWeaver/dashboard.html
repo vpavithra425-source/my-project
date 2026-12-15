@@ -1,0 +1,363 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MeshWeaver | Control Center</title>
+<style>
+:root {
+ --bg:#080d18;--panel:#101a2b;--line:#23334d;
+ --muted:#8fa2bd;--text:#eef4ff;--blue:#5b9cff;
+ --cyan:#48d7e8;--green:#36d399;--amber:#f6bd60;
+ --red:#fb7185;--purple:#b49aff;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;background:radial-gradient(ellipse at 75% -20%,#19345b,transparent 38%),var(--bg);
+ color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif
+}
+.app{max-width:1500px;margin:auto;padding:28px 32px 40px}
+.top,.welcome,.panelhead{display:flex;justify-content:space-between;align-items:center;gap:15px}
+.top{margin-bottom:28px}
+.brand{display:flex;align-items:center;gap:13px}
+.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#3989ff,#37d5d0);display:grid;place-items:center;font-size:24px}
+.eyebrow{color:var(--cyan);font-size:10px;font-weight:800;letter-spacing:2px}
+h1{font-size:19px;margin:2px 0}
+.live{border:1px solid #245c50;background:#0e2a2a;color:#72e6c0;padding:8px 12px;border-radius:99px;font-size:11px;font-weight:800}
+.nodeid{color:var(--muted);font-size:12px;margin-top:7px}
+.welcome{margin-bottom:20px}
+.welcome h2{font-size:25px;margin:0 0 4px}
+.welcome p,.sub{color:var(--muted);margin:0;font-size:12px}
+button{cursor:pointer}
+.refresh{border:1px solid var(--line);background:#111e32;color:#c8d8ed;border-radius:10px;padding:9px 13px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.card,.panel{background:linear-gradient(145deg,#121e31,#0e1727);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 35px #0002}
+.metric{padding:18px}
+.metrichead{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:1px}
+.metricvalue{font-size:30px;font-weight:750;margin:12px 0 2px}
+.metricfoot{font-size:11px;color:var(--muted)}
+.blue{color:var(--blue)}.green{color:var(--green)}.purple{color:var(--purple)}.amber{color:var(--amber)}.red{color:var(--red)}
+.main-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-bottom:16px}
+.bottom-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+.panel{padding:19px;min-width:0}
+.panelhead{margin-bottom:16px}
+.panelhead h3{font-size:14px;margin:0}
+.tag{border:1px solid var(--line);border-radius:99px;padding:5px 9px;color:var(--muted);font-size:10px}
+.network{min-height:255px;position:relative;overflow:hidden;background:#0c1626;border:1px solid #1d2e47;border-radius:12px;padding:14px}
+.network svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.edge{stroke:#355274;stroke-width:1.4;stroke-dasharray:5 6}
+.node{position:absolute;transform:translate(-50%,-50%);width:104px;text-align:center;z-index:1}
+.nodecore{width:42px;height:42px;margin:auto auto 7px;border-radius:13px;display:grid;place-items:center;background:#172b47;border:1px solid #4774a8}
+.node.local .nodecore{background:#1d5591;border-color:#56c8ed}
+.node.peer .nodecore{border-color:#347c68}
+.node .name{font-size:11px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .state{font-size:9px;color:var(--muted)}
+.node.local{left:50%;top:48%}
+.empty-network{position:absolute;bottom:12px;left:0;right:0;text-align:center;color:var(--muted);font-size:11px}
+.health-list{display:grid;gap:10px}
+.healthrow{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid #20314a;background:#0e192a;border-radius:11px}
+.healthdot{width:8px;height:8px;border-radius:50%;flex:none}
+.healthmeta{min-width:0;flex:1}
+.healthmeta b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.healthmeta span{font-size:10px;color:var(--muted)}
+.statepill{font-size:9px;font-weight:800;padding:4px 7px;border-radius:99px}
+.ALIVE,.LOCAL{color:#6ce4b6;background:#10352e}
+.SUSPECT{color:#ffd27d;background:#3a2c17}
+.OFFLINE{color:#ff91a3;background:#401d2a}
+.UNKNOWN{color:#b7c4d6;background:#263449}
+.taskstats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:15px}
+.taskstat{padding:12px;border:1px solid var(--line);background:#0d1828;border-radius:11px}
+.taskstat span{font-size:10px;color:var(--muted);font-weight:700}
+.taskstat b{display:block;font-size:23px;margin-top:3px}
+.taskstat.pending b{color:var(--amber)}
+.taskstat.running b{color:var(--blue)}
+.taskstat.completed b{color:var(--green)}
+.taskstat.failed b{color:var(--red)}
+table{width:100%;border-collapse:collapse;text-align:left;min-width:620px}
+th{font-size:9px;color:#8195b2;letter-spacing:1px;padding:10px 8px;border-bottom:1px solid var(--line)}
+td{font-size:11px;padding:12px 8px;border-bottom:1px solid #1b2a40;color:#d8e4f5}
+tbody tr:last-child td{border:0}
+.status-text{font-size:9px;font-weight:800}
+.status-text.COMPLETED{color:var(--green)}
+.status-text.RUNNING{color:var(--blue)}
+.status-text.PENDING{color:var(--amber)}
+.status-text.FAILED{color:var(--red)}
+.result-value{color:var(--green);font-weight:800}
+.mono{font-family:ui-monospace,Consolas,monospace}
+.submitform{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:grid;gap:5px}
+.field.full{grid-column:1/-1}
+.field label{font-size:10px;color:var(--muted);font-weight:700}
+.field input,.field select{width:100%;border:1px solid #2a3b55;background:#0b1524;color:var(--text);border-radius:9px;padding:10px;font:inherit;font-size:12px}
+.submitbtn{grid-column:1/-1;border:0;border-radius:10px;padding:12px;color:#071426;font-weight:850;background:linear-gradient(100deg,#65a5ff,#53dfd2)}
+.submitbtn:disabled{opacity:.5}
+.notice{font-size:11px;color:var(--muted);margin:10px 0 0;min-height:18px}
+.loglist{display:grid;gap:8px;max-height:220px;overflow:auto}
+.log{display:flex;gap:10px;padding:10px;border-radius:9px;background:#0c1727;border:1px solid #1d2c43}
+.logmark{width:6px;border-radius:9px;background:var(--cyan);flex:none}
+.log b{font-size:10px;color:#b9d4f6;display:block}
+.log span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.empty{color:var(--muted);font-size:11px;padding:20px;text-align:center}
+.footer{color:#61748e;text-align:center;font-size:10px;padding:22px 0}
+@media(max-width:950px){.metrics{grid-template-columns:repeat(2,1fr)}.main-grid,.bottom-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.app{padding:18px 13px}.metrics{gap:9px}.taskstats{grid-template-columns:repeat(2,1fr)}.submitform{grid-template-columns:1fr}.field.full,.submitbtn{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="top">
+ <div class="brand">
+  <div class="logo">⌘</div>
+  <div>
+   <div class="eyebrow">DISTRIBUTED COMPUTING PLATFORM</div>
+   <h1>MESHWEAVER / CONTROL CENTER</h1>
+  </div>
+ </div>
+ <div>
+  <div class="live">● LIVE MONITORING</div>
+  <div class="nodeid mono" id="nodeid">Connecting...</div>
+ </div>
+</header>
+
+<section class="welcome">
+ <div><h2>Network overview</h2><p>Monitor your peer-to-peer task infrastructure in real time.</p></div>
+ <button class="refresh" onclick="loadData()">↻ Refresh</button>
+</section>
+
+<section class="metrics">
+ <div class="card metric"><div class="metrichead">NETWORK PEERS</div><div class="metricvalue blue" id="m-peers">—</div><div class="metricfoot" id="m-peers-foot">Waiting for node data</div></div>
+ <div class="card metric"><div class="metrichead">COMPLETED TASKS</div><div class="metricvalue green" id="m-completed">—</div><div class="metricfoot">Successfully executed</div></div>
+ <div class="card metric"><div class="metrichead">ACTIVE TASKS</div><div class="metricvalue purple" id="m-active">—</div><div class="metricfoot">Pending + running</div></div>
+ <div class="card metric"><div class="metrichead">FAILED TASKS</div><div class="metricvalue amber" id="m-failed">—</div><div class="metricfoot">Execution / peer failures</div></div>
+</section>
+
+<section class="main-grid">
+ <div class="panel">
+  <div class="panelhead"><div><h3>Peer network topology</h3><div class="sub">Live discovered MeshWeaver nodes</div></div><span class="tag" id="topology-count">0 NODES</span></div>
+  <div class="network" id="network">
+   <svg id="edges"></svg>
+   <div class="node local"><div class="nodecore">⌂</div><div class="name">Local node</div><div class="state">COORDINATOR</div></div>
+   <div class="empty-network" id="network-empty">Waiting for remote peers...</div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="panelhead"><div><h3>Peer health</h3><div class="sub">Heartbeat-based availability</div></div><span class="tag">HEARTBEAT</span></div>
+  <div class="health-list" id="health-list"><div class="empty">Waiting for peer discovery...</div></div>
+ </div>
+</section>
+
+<section class="bottom-grid">
+ <div class="panel">
+  <div class="panelhead"><div><h3>Task execution</h3><div class="sub">Live state from TaskTracker and worker results</div></div><span class="tag">TASK QUEUE</span></div>
+  <div class="taskstats">
+   <div class="taskstat pending"><span>PENDING</span><b id="t-pending">0</b></div>
+   <div class="taskstat running"><span>RUNNING</span><b id="t-running">0</b></div>
+   <div class="taskstat completed"><span>COMPLETED</span><b id="t-completed">0</b></div>
+   <div class="taskstat failed"><span>FAILED</span><b id="t-failed">0</b></div>
+  </div>
+  <div style="overflow:auto">
+   <table>
+    <thead><tr><th>TASK ID</th><th>ASSIGNED PEER</th><th>STATUS</th><th>RESULT</th><th>RETRIES</th></tr></thead>
+    <tbody id="task-rows"><tr><td colspan="5" class="empty">No tasks submitted yet.</td></tr></tbody>
+   </table>
+  </div>
+ </div>
+
+ <div style="display:grid;gap:16px;align-content:start">
+  <div class="panel">
+   <div class="panelhead"><div><h3>Submit a task</h3><div class="sub">Dispatch through the real TaskRouter</div></div><span class="tag">UDP</span></div>
+   <form class="submitform" id="task-form">
+    <div class="field"><label>OPERATION</label>
+     <select id="operation">
+      <option value="add">Addition</option><option value="subtract">Subtraction</option><option value="multiply">Multiplication</option><option value="divide">Division</option>
+     </select>
+    </div>
+    <div class="field"><label>ARGUMENTS (JSON ARRAY)</label><input id="arguments" value="[10, 20]" required></div>
+    <button class="submitbtn" id="submit-btn">↗ Dispatch task to network</button>
+   </form>
+   <p class="notice" id="submit-notice">Requires at least one discovered ALIVE worker peer.</p>
+  </div>
+  <div class="panel">
+   <div class="panelhead"><div><h3>System event stream</h3><div class="sub">Routing and fault-recovery activity</div></div><span class="tag">EVENTS</span></div>
+   <div class="loglist" id="logs"><div class="empty">No events recorded yet.</div></div>
+  </div>
+ </div>
+</section>
+
+<div class="footer">MESHWEAVER · ZERO-DEPENDENCY P2P ASYNC TASK BROKER · AUTO-REFRESH EVERY 2.5 SECONDS</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const esc = value => String(value ?? "—").replace(/[&<>"']/g, c => ({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+function fmt(value) {
+ if(value === null || value === undefined) return "—";
+ if(typeof value === "number") return value.toFixed(1) + "%";
+ if(typeof value === "object") {
+  const x = value.ram_percent ?? value.percent ?? value.used_percent;
+  if(typeof x === "number") return x.toFixed(1) + "% RAM";
+  return Object.keys(value).length
+   ? Object.entries(value).slice(0,2).map(([k,v])=>k+": "+v).join(" · ")
+   : "—";
+ }
+ return String(value);
+}
+
+function renderTopology(peers) {
+ const box=$("network"),svg=$("edges");
+ const remote=peers.filter(p=>!p.is_local);
+ box.querySelectorAll(".node.peer").forEach(n=>n.remove());
+ svg.innerHTML="";
+ $("topology-count").textContent=peers.length+" NODES";
+ $("network-empty").style.display=remote.length?"none":"block";
+
+ const w=box.clientWidth,h=box.clientHeight,cx=w/2,cy=h*.48;
+
+ remote.forEach((p,i)=>{
+  const angle=(-Math.PI/2)+(2*Math.PI*i/Math.max(remote.length,1));
+  const x=cx+Math.cos(angle)*Math.min(w*.34,190);
+  const y=cy+Math.sin(angle)*Math.min(h*.31,78);
+
+  const line=document.createElementNS("http://www.w3.org/2000/svg","line");
+  line.setAttribute("x1",cx);line.setAttribute("y1",cy);
+  line.setAttribute("x2",x);line.setAttribute("y2",y);
+  line.setAttribute("class","edge");svg.appendChild(line);
+
+  const n=document.createElement("div");
+  n.className="node peer";
+  n.style.left=(x/w*100)+"%";n.style.top=(y/h*100)+"%";
+  n.innerHTML=`<div class="nodecore">${p.state==="ALIVE"?"●":"◌"}</div><div class="name">${esc(p.id)}</div><div class="state">${esc(p.state)}</div>`;
+  box.appendChild(n);
+ });
+}
+
+function renderHealth(peers) {
+ $("health-list").innerHTML=peers.map(p=>`
+  <div class="healthrow">
+   <span class="healthdot" style="background:${p.state==="ALIVE"||p.state==="LOCAL"?"var(--green)":p.state==="SUSPECT"?"var(--amber)":p.state==="OFFLINE"?"var(--red)":"#94a3b8"}"></span>
+   <div class="healthmeta"><b>${esc(p.id)}</b><span>${p.is_local?"Local node":"CPU "+fmt(p.cpu)+" · RAM "+fmt(p.ram)}</span></div>
+   <span class="statepill ${esc(p.state)}">${esc(p.state)}</span>
+  </div>`).join("") || '<div class="empty">No peers discovered.</div>';
+}
+
+/* Handles actual result values from the dashboard API. */
+function formatResult(value) {
+ if(value === null || value === undefined) return "Waiting...";
+ if(typeof value === "object") {
+  if(value.result !== undefined) return JSON.stringify(value.result);
+  if(value.value !== undefined) return JSON.stringify(value.value);
+  if(value.output !== undefined) return JSON.stringify(value.output);
+  if(value.status === "success" && value.result !== undefined) return JSON.stringify(value.result);
+  return JSON.stringify(value);
+ }
+ return String(value);
+}
+
+function getTaskResult(task, results) {
+ if(task.result !== undefined && task.result !== null) return task.result;
+ if(task.output !== undefined && task.output !== null) return task.output;
+ if(task.task_id && results && results[task.task_id] !== undefined) {
+  const result=results[task.task_id];
+  if(result && typeof result==="object") {
+   if(result.result !== undefined) return result.result;
+   if(result.output !== undefined) return result.output;
+   if(result.value !== undefined) return result.value;
+  }
+  return result;
+ }
+ return null;
+}
+
+function renderTasks(tasks,counts,results={}) {
+ ["PENDING","RUNNING","COMPLETED","FAILED"].forEach(s=>{
+  $("t-"+s.toLowerCase()).textContent=counts[s]??0;
+ });
+
+ $("task-rows").innerHTML=tasks.length ? tasks.map(t=>{
+  const result=getTaskResult(t,results);
+  return `<tr>
+   <td class="mono">${esc(t.task_id)}</td>
+   <td>${esc(t.peer_id||"Unassigned")}</td>
+   <td><span class="status-text ${esc(t.status)}">${esc(t.status)}</span></td>
+   <td class="mono result-value">${esc(result===null?"—":formatResult(result))}</td>
+   <td>${esc(t.retry_count??0)} / ${esc(t.max_retries??0)}</td>
+  </tr>`;
+ }).join("") : '<tr><td colspan="5" class="empty">No tasks submitted yet.</td></tr>';
+}
+
+function renderLogs(events) {
+ $("logs").innerHTML=events.length?events.map(e=>`
+  <div class="log"><span class="logmark"></span><div><b>${esc(e.kind)}</b><span>${esc(e.detail)}</span></div></div>
+ `).join(""):'<div class="empty">No routing or recovery events yet.</div>';
+}
+
+async function loadData() {
+ try {
+  const response=await fetch("/api/status",{cache:"no-store"});
+  if(!response.ok) throw Error("API unavailable");
+  const d=await response.json();
+
+  $("nodeid").textContent=d.node_id||"Node starting";
+  $("m-peers").textContent=d.total_peers??"—";
+  $("m-peers-foot").textContent=(d.remote_peers??0)+" remote · 1 local";
+  $("m-completed").textContent=d.counts?.COMPLETED??0;
+  $("m-active").textContent=(d.counts?.PENDING??0)+(d.counts?.RUNNING??0);
+  $("m-failed").textContent=d.counts?.FAILED??0;
+
+  renderTopology(d.peers||[]);
+  renderHealth(d.peers||[]);
+
+  const results=d.task_results||d.results||{};
+  renderTasks(d.tasks||[],d.counts||{},results);
+  renderLogs(d.events||[]);
+
+ } catch(error) {
+  $("nodeid").textContent="API disconnected";
+  $("submit-notice").textContent="Dashboard API is not responding: "+error.message;
+ }
+}
+
+$("task-form").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const btn=$("submit-btn"),notice=$("submit-notice");
+ btn.disabled=true;notice.textContent="Dispatching task...";
+
+ try {
+  const args=JSON.parse($("arguments").value);
+  if(!Array.isArray(args)) throw Error("Arguments must be a JSON array.");
+
+  const response=await fetch("/api/tasks",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    operation:$("operation").value,
+    arguments:args,
+    idempotent:true
+   })
+  });
+
+  const data=await response.json();
+  if(!response.ok) throw Error(data.error||"Task dispatch failed.");
+
+  notice.textContent="Task "+data.task_id+" dispatched. Waiting for worker result.";
+  setTimeout(loadData,500);
+
+ } catch(error) {
+  notice.textContent=error.message;
+ } finally {
+  btn.disabled=false;
+ }
+});
+
+loadData();
+setInterval(loadData,2500);
+window.addEventListener("resize",()=>loadData());
+</script>
+</body>
+</html>
